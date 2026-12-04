@@ -122,3 +122,8 @@ def test_movie_mode_switches_every_device_back(ctr, devices):
 
     assert devices.mode_changes == [(MASTER, "movie"), (SLAVE, "movie")]
 
+
+def test_upload_movie_returns_the_master_movie_id(ctr):
+    movie = ctr.to_movie([frame_of(ctr, (0, 0, 255))])
+
+    assert ctr.upload_movie(movie, 25, "blue") == 4

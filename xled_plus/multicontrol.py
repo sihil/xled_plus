@@ -159,6 +159,7 @@ class MultiHighControlInterface(HighControlInterface):
             if self.curr_mode == "movie":
                 oldid = self.get_movies_current()["id"]
             uid = str(uuid.uuid4())
+            ids = []
             for ctr, mov, nled in zip(self.ctrlst, movielst, self.nledslst):
                 res = ctr.set_movies_new(
                     name,
@@ -168,10 +169,11 @@ class MultiHighControlInterface(HighControlInterface):
                     numframes,
                     fps,
                 )
+                ids.append(res["id"])
                 ctr.set_movies_full(mov)
             if self.curr_mode == "movie":
                 self.set_movies_current(oldid)  # Dont change currently shown movie
-            return res["id"]
+            return ids[0]
 
     def show_rt_frame(self, frame):
         """
