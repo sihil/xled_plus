@@ -52,7 +52,10 @@ class MultiHighControlInterface(HighControlInterface):
     def __init__(self, hostlst):
         master, slaves = pick_master_and_slaves(hostlst)
         super(MultiHighControlInterface, self).__init__(master.host)
-        self.ctrlst = [master] + slaves
+        # Reuse self rather than the probe object for the master: a second
+        # session invalidates this one's token, and the device silently drops
+        # real-time UDP frames carrying the stale token.
+        self.ctrlst = [self] + slaves
         infolst = [ctr.get_device_info().data for ctr in self.ctrlst]
         self.nledslst = [info["number_of_led"] for info in infolst]
         self.num_leds = sum(self.nledslst)
@@ -156,6 +159,7 @@ class MultiHighControlInterface(HighControlInterface):
             if self.curr_mode == "movie":
                 oldid = self.get_movies_current()["id"]
             uid = str(uuid.uuid4())
+            ids = []
             for ctr, mov, nled in zip(self.ctrlst, movielst, self.nledslst):
                 res = ctr.set_movies_new(
                     name,
@@ -165,10 +169,11 @@ class MultiHighControlInterface(HighControlInterface):
                     numframes,
                     fps,
                 )
+                ids.append(res["id"])
                 ctr.set_movies_full(mov)
             if self.curr_mode == "movie":
                 self.set_movies_current(oldid)  # Dont change currently shown movie
-            return res["id"]
+            return ids[0]
 
     def show_rt_frame(self, frame):
         """
@@ -203,9 +208,16 @@ class MultiHighControlInterface(HighControlInterface):
     #    for ctr in self.ctrlst:
     #        ctr.show_color(rgb)
 
-    #def set_mode(self, mode):
-    #    for ctr in self.ctrlst:
-    #        ctr.set_mode(mode)
+    def set_mode(self, mode):
+        """
+        Sets the mode on the master. The group sync does not carry 'rt' to
+        the slaves, so they are switched explicitly, and switched back again
+        with 'movie'.
+        """
+        super(MultiHighControlInterface, self).set_mode(mode)
+        if mode in ("rt", "movie"):
+            for ctr in self.ctrlst[1:]:
+                ctr.set_mode(mode)
 
     def clear_movies(self):
         """
